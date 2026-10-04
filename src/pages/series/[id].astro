@@ -33,7 +33,6 @@ import { getMediaHref, parseSlugId } from '@lib/media-config';
 import { buildSeriesSchema } from '@lib/schema';
 import type { SeriesDetails } from '@lib/types';
 import {
-  formatAgeDisplay,
   formatDate,
   formatRating,
   formatRuntime,
@@ -70,14 +69,7 @@ if (error || !series) {
 
 const allCast = series?.credits?.cast || [];
 const cast = allCast.slice(0, MAX_CAST);
-const castOverflow = allCast.slice(MAX_CAST).map((p) => ({
-  id: p.id,
-  slug: p.slug,
-  name: p.name,
-  photoPath: p.photoPath,
-  role: p.role,
-  ageDisplay: formatAgeDisplay(p) || undefined,
-}));
+const castOverflow = allCast.slice(MAX_CAST);
 const seasons = series?.seasons?.filter((s) => s.seasonNumber > 0) || [];
 const rating = formatRating(series?.voteAverage);
 
@@ -352,7 +344,7 @@ const jsonLd = series ? buildSeriesSchema(series) : undefined;
                   cast={cast}
                   credits={series.credits}
                   series={series}
-                  overflowData={castOverflow}
+                  overflowCast={castOverflow}
                   totalCastCount={allCast.length}
                 />
               </TabsContent>

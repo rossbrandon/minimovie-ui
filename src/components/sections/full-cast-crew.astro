@@ -14,12 +14,12 @@ import SectionSearch from './section-search.astro';
 interface Props {
   cast: Person[];
   credits?: Credits;
-  overflowData?: OverflowItem[];
+  overflowCast?: Person[];
   totalCastCount?: number;
   series?: RouteTarget;
 }
 
-const { cast, credits, overflowData, totalCastCount, series } = Astro.props;
+const { cast, credits, overflowCast, totalCastCount, series } = Astro.props;
 
 const showOverflowNote =
   totalCastCount !== undefined && totalCastCount > cast.length;
@@ -31,11 +31,30 @@ const crewSections = [
   { title: 'Composers', people: credits?.composers },
   { title: 'Cinematographers', people: credits?.cinematographers },
   { title: 'Editors', people: credits?.editors },
+  { title: 'Production Design', people: credits?.productionDesign },
+  { title: 'Costume Design', people: credits?.costumeDesign },
+  { title: 'Casting', people: credits?.casting },
 ];
+
+const getOverflowItem = (person: Person): OverflowItem => ({
+  id: person.id,
+  slug: person.slug,
+  name: person.name,
+  photoPath: person.photoPath,
+  role: person.role,
+  ageDisplay: formatAgeDisplay(person) || undefined,
+});
+
+// Rendered only as search results
+const getOverflowJson = (people?: Person[]): string | undefined =>
+  people?.length ? JSON.stringify(people.map(getOverflowItem)) : undefined;
+
+const castOverflowJson = getOverflowJson(overflowCast);
+const otherCrewJson = getOverflowJson(credits?.other);
 ---
 
 <div class="space-y-6">
-  <SectionSearch overflowData={overflowData} />
+  <SectionSearch />
 
   {
     cast.length > 0 && (
@@ -43,7 +62,10 @@ const crewSections = [
         <h2 class="text-sm font-medium text-muted-foreground mb-3">
           Cast ({totalCastCount ?? cast.length})
         </h2>
-        <div class="section-search-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+        <div
+          class="section-search-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"
+          data-overflow={castOverflowJson}
+        >
           {cast.map((person) => {
             const epsText = person.episodeCount
               ? `${person.episodeCount} ep${person.episodeCount !== 1 ? 's' : ''}`
@@ -117,6 +139,20 @@ const crewSections = [
     crewSections.map(
       ({ title, people }) =>
         people && <CrewGrid title={title} people={people} />
+    )
+  }
+
+  {
+    otherCrewJson && (
+      <div style="display: none">
+        <h2 class="text-sm font-medium text-muted-foreground mb-3">
+          Other crew
+        </h2>
+        <div
+          class="section-search-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"
+          data-overflow={otherCrewJson}
+        />
+      </div>
     )
   }
 </div>

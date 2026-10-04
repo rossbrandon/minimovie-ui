@@ -1,24 +1,15 @@
 ---
-import type { OverflowItem } from '@lib/types';
-
 import IconSearch from '@tabler/icons/outline/search.svg';
 import IconX from '@tabler/icons/outline/x.svg';
 
 interface Props {
   placeholder?: string;
-  overflowData?: OverflowItem[];
 }
 
-const { placeholder = 'Search by name or character...', overflowData } =
-  Astro.props;
+const { placeholder = 'Search by name, character, or job...' } = Astro.props;
 ---
 
-<div
-  class="section-search-wrapper relative p-1"
-  data-overflow={overflowData && overflowData.length > 0
-    ? JSON.stringify(overflowData)
-    : undefined}
->
+<div class="section-search-wrapper relative p-1">
   <IconSearch
     class="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none"
   />
@@ -115,24 +106,24 @@ const { placeholder = 'Search by name or character...', overflowData } =
           '.section-search-count'
         );
 
-        const overflowJson =
-          wrapper instanceof HTMLElement ? wrapper.dataset.overflow : undefined;
-        const overflowItems: (OverflowItem & { searchText: string })[] | null =
-          overflowJson
-            ? (JSON.parse(overflowJson) as OverflowItem[]).map((item) => ({
-                ...item,
-                searchText:
-                  `${item.name} ${item.role || ''} ${item.ageDisplay || ''}`.toLowerCase(),
-              }))
-            : null;
-        const targetGrid = overflowItems
-          ? container.querySelector<HTMLElement>('.section-search-grid')
-          : null;
-        const overflowNote = overflowItems
-          ? container.querySelector<HTMLElement>(
-              '.section-search-overflow-note'
-            )
-          : null;
+        // Grids with data-overflow hold people that are only rendered as search matches.
+        const overflowGrids = Array.from(
+          container.querySelectorAll<HTMLElement>(
+            '.section-search-grid[data-overflow]'
+          )
+        ).map((grid) => ({
+          grid,
+          items: (
+            JSON.parse(grid.dataset.overflow ?? '[]') as OverflowItem[]
+          ).map((item) => ({
+            ...item,
+            searchText:
+              `${item.name} ${item.role || ''} ${item.ageDisplay || ''}`.toLowerCase(),
+          })),
+        }));
+        const overflowNote = container.querySelector<HTMLElement>(
+          '.section-search-overflow-note'
+        );
 
         const filterContent = () => {
           const query = input.value.toLowerCase().trim();
@@ -169,18 +160,20 @@ const { placeholder = 'Search by name or character...', overflowData } =
               totalVisible += gridVisible;
             });
 
-          if (overflowItems && query && targetGrid) {
-            const matches = overflowItems.filter((item) =>
-              item.searchText.includes(query)
-            );
+          if (query) {
+            for (const { grid, items } of overflowGrids) {
+              const matches = items.filter((item) =>
+                item.searchText.includes(query)
+              );
 
-            for (const item of matches) {
-              targetGrid.appendChild(createPersonLink(item));
-            }
-            totalVisible += matches.length;
+              for (const item of matches) {
+                grid.appendChild(createPersonLink(item));
+              }
+              totalVisible += matches.length;
 
-            if (matches.length > 0 && targetGrid.parentElement) {
-              targetGrid.parentElement.style.display = '';
+              if (matches.length > 0 && grid.parentElement) {
+                grid.parentElement.style.display = '';
+              }
             }
           }
 

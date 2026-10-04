@@ -125,6 +125,7 @@ export interface Credits {
   productionDesign?: Person[];
   costumeDesign?: Person[];
   casting?: Person[];
+  other?: Person[];
 }
 
 export interface CollectionPart {
