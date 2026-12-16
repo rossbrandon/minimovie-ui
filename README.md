@@ -6,7 +6,7 @@ Server-rendered frontend for _MiniMovie_ built with Astro and served by Node.
 
 | Category   | Technology                                  |
 | ---------- | ------------------------------------------- |
-| Framework  | [Astro](https://astro.build/) 5.x (SSR)     |
+| Framework  | [Astro](https://astro.build/) 7.x (SSR)     |
 | Language   | TypeScript                                  |
 | Styling    | [Tailwind CSS](https://tailwindcss.com/) v4 |
 | Components | [Starwind UI](https://starwind.dev/)        |

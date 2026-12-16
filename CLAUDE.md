@@ -2,12 +2,12 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Astro 6 SSR frontend for MiniMovie (`minimovie.info`), run as a standalone Node server. The Go backend lives in the sibling `minimovie-api/` repo (see the monorepo root `CLAUDE.md`).
+Astro 7 SSR frontend for MiniMovie (`minimovie.info`), run as a standalone Node server. The Go backend lives in the sibling `minimovie-api/` repo (see the monorepo root `CLAUDE.md`).
 
 ## Commands
 
 ```sh
-pnpm install         # Node >= 24 (.nvmrc), pnpm with hoisted node_modules
+pnpm install         # Node >= 24.24 (.nvmrc), pnpm with hoisted node_modules
 pnpm dev             # http://localhost:4321
 pnpm host            # dev server exposed on the LAN
 pnpm build           # astro build (Node adapter, standalone)
@@ -48,10 +48,10 @@ This is how public pages stay cacheable while showing per-user UI:
 
 ## Two API clients, never mix them
 
-| File | Runs in | Auth | Use for |
-|------|---------|------|---------|
-| `src/lib/api.ts` (`fetchPublicAPI`, `fetchUserAPI`, `getMovie`, `search`, ...) | Server (SSR, `src/pages/api/*`, `src/pages/auth/*`) | `Authorization: Bearer API_TOKEN` or forwarded session cookie | Catalog data during render, session lookups |
-| `src/lib/client-api.ts` → `src/lib/user-api.ts` | Browser | `credentials: 'include'` straight to `PUBLIC_API_BASE_URL` | Watchlist, watch events, progress, achievements, account actions |
+| File                                                                           | Runs in                                             | Auth                                                          | Use for                                                          |
+| ------------------------------------------------------------------------------ | --------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `src/lib/api.ts` (`fetchPublicAPI`, `fetchUserAPI`, `getMovie`, `search`, ...) | Server (SSR, `src/pages/api/*`, `src/pages/auth/*`) | `Authorization: Bearer API_TOKEN` or forwarded session cookie | Catalog data during render, session lookups                      |
+| `src/lib/client-api.ts` → `src/lib/user-api.ts`                                | Browser                                             | `credentials: 'include'` straight to `PUBLIC_API_BASE_URL`    | Watchlist, watch events, progress, achievements, account actions |
 
 The browser talks to the backend directly; the Node server is not a proxy for user data. The only server-side client endpoint is `/api/search` (autocomplete, trims to 8 results).
 

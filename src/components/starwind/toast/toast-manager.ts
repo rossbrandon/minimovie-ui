@@ -34,12 +34,7 @@
  */
 
 export type Variant =
-  | 'default'
-  | 'success'
-  | 'error'
-  | 'warning'
-  | 'info'
-  | 'loading';
+  'default' | 'success' | 'error' | 'warning' | 'info' | 'loading';
 
 export interface ToastOptions {
   id?: string;
@@ -65,9 +60,7 @@ export interface PromiseStateOption {
 }
 
 export type PromiseStateValue<T> =
-  | string
-  | PromiseStateOption
-  | ((data: T) => string | PromiseStateOption);
+  string | PromiseStateOption | ((data: T) => string | PromiseStateOption);
 
 export interface PromiseOptions<T, E = Error> {
   loading: string | PromiseStateOption;
@@ -95,9 +88,7 @@ function getManager(): ToastManager | null {
  */
 function normalizeOption<T>(
   value:
-    | string
-    | PromiseStateOption
-    | ((data: T) => string | PromiseStateOption),
+    string | PromiseStateOption | ((data: T) => string | PromiseStateOption),
   data?: T
 ): Omit<ToastOptions, 'variant'> {
   const resolved = typeof value === 'function' ? value(data as T) : value;

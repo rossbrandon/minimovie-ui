@@ -16,12 +16,14 @@ function formatDate(dateString?: string): string {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
+    // plain dates parse as midnight UTC, so a server west of UTC would show the day before
+    timeZone: 'UTC',
   });
 }
 
 function formatYear(dateString?: string): string {
   if (!dateString) return '';
-  return new Date(dateString).getFullYear().toString();
+  return new Date(dateString).getUTCFullYear().toString();
 }
 
 function getStartOfDayMs(date: Date, timeZone?: string): number {
@@ -90,7 +92,7 @@ function formatYearsAgo(dateString?: string): string | null {
 
   if (date > now) return null;
 
-  const yearDiff = now.getFullYear() - date.getFullYear();
+  const yearDiff = now.getUTCFullYear() - date.getUTCFullYear();
 
   if (yearDiff === 0) return 'this year';
   if (yearDiff === 1) return 'last year';
