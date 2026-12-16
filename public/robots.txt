@@ -23,6 +23,9 @@ User-agent: Amazonbot
 User-agent: Bytespider
 Disallow: /
 
+User-agent: Yandex
+Disallow: /
+
 # SEO tools
 User-agent: DataForSeoBot
 Disallow: /
