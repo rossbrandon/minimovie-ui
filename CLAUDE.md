@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Astro 6 SSR frontend for MiniMovie, deployed as a Cloudflare Worker at `minimovie.info`. The Go backend lives in the sibling `minimovie-api/` repo (see the monorepo root `CLAUDE.md`).
+Astro 6 SSR frontend for MiniMovie (`minimovie.info`), run as a standalone Node server. The Go backend lives in the sibling `minimovie-api/` repo (see the monorepo root `CLAUDE.md`).
 
 ## Commands
 
@@ -10,29 +10,31 @@ Astro 6 SSR frontend for MiniMovie, deployed as a Cloudflare Worker at `minimovi
 pnpm install         # Node >= 24 (.nvmrc), pnpm with hoisted node_modules
 pnpm dev             # http://localhost:4321
 pnpm host            # dev server exposed on the LAN
-pnpm build           # astro build (Cloudflare adapter)
-pnpm preview         # wipes .wrangler/state + dist/, builds with --site http://localhost:4321, runs workerd locally
+pnpm build           # astro build (Node adapter, standalone)
+pnpm preview         # builds with --site http://localhost:4321, runs the Node server locally with .env
 pnpm lint            # ESLint (astro + simple-import-sort); `pnpm lint:fix` fixes import order
 pnpm format          # Prettier (`pnpm format:check` in CI)
 ```
 
 There is no test suite. Verify changes with `pnpm build` and by running the page in `pnpm dev` or `pnpm preview`.
 
-Env vars are declared in the `env.schema` block of `astro.config.mjs` and imported from `astro:env/server` / `astro:env/client`, so adding one means editing that schema (and `wrangler.toml` `[vars]` for non-secret prod values). `API_TOKEN` is the only required var; copy `env.example` to `.env`.
+Env vars are declared in the `env.schema` block of `astro.config.mjs` and imported from `astro:env/server` / `astro:env/client`, so adding one means editing that schema (and the production environment). Only `access: 'secret'` variables are read at runtime; `public` ones are baked in at build time, so production builds must set `PUBLIC_API_BASE_URL` explicitly. `API_TOKEN` is the only required var; copy `env.example` to `.env`.
 
-## Cloudflare constraints
+## Runtime
 
-`wrangler.toml` caps each request at `cpu_ms = 1000` and `subrequests = 10`. Every backend fetch during SSR is a subrequest, so pages must keep fan-out small (one or two backend calls per page). Anything user-specific that would add a fetch belongs in a client island, not the SSR frontmatter.
+`dist/` is self-contained: production builds bundle every dependency (`ssr.noExternal` in `astro.config.mjs`). Builds need the same `ASTRO_KEY` every time, or server islands on already-cached pages stop working.
+
+Node renders on one core, so keep backend fan-out per page small. Anything user-specific that would add a fetch belongs in a client island, not the SSR frontmatter.
 
 ## Request flow (`src/middleware.ts`)
 
 Read top to bottom, every request goes through this:
 
-1. `locals.user`, `locals.unseenAchievementCount`, `locals.timezone` (from `request.cf.timezone`) are normalised.
+1. `locals.user`, `locals.unseenAchievementCount`, `locals.timezone` (from the `cf-timezone` header) are normalised.
 2. The session is resolved server-side **only** for `SESSION_REQUIRED_PATHS` (`/login`, `/profile`, `/watchlist`). Those pages guard with `Astro.locals.user` and call the backend with `fetchUserAPI`. Every other route never sees the user on the server.
-3. `NO_CACHE_PATHS` (login, profile, watchlist, `/api/`, `/auth/`, `/_server-islands/`), non-GET, and dev mode bypass the edge cache and get `Cache-Control: private, no-store`.
-4. Everything else is served from `caches.default` for 4 hours (HTML 2xx only) and written back via `waitUntil`.
-5. Security headers, including the CSP, are stamped on every response, cache hits included. The CSP allow-lists live at the top of the middleware; a new external image/script/API origin must be added there or the browser blocks it.
+3. The CDN does the page caching; the middleware only sets `Cache-Control`. Successful HTML and 301s under `/movies/`, `/series/`, `/people/`, and `/search` get `public, max-age=0, s-maxage=14400`. Everything else, including errors and any response that sets a cookie, gets `private, no-store`. The public paths must match the CDN's cache rule.
+4. One JSON line is logged per rendered request. The CDN's request id (`cf-ray`) is kept in `src/lib/request-context.ts`, added to every log line, and sent to the API as `X-Request-Id`.
+5. Security headers, including the CSP, are stamped on every rendered response and cached with it, so a policy change reaches cached pages when they expire (up to 4 hours) or after a cache purge. The CSP allow-lists live at the top of the middleware; a new external image/script/API origin must be added there or the browser blocks it.
 
 ## Auth shell: marker cookie + client islands
 
@@ -48,10 +50,10 @@ This is how public pages stay cacheable while showing per-user UI:
 
 | File | Runs in | Auth | Use for |
 |------|---------|------|---------|
-| `src/lib/api.ts` (`fetchPublicAPI`, `fetchUserAPI`, `getMovie`, `search`, ...) | Worker (SSR, `src/pages/api/*`, `src/pages/auth/*`) | `Authorization: Bearer API_TOKEN` or forwarded session cookie | Catalog data during render, session lookups |
+| `src/lib/api.ts` (`fetchPublicAPI`, `fetchUserAPI`, `getMovie`, `search`, ...) | Server (SSR, `src/pages/api/*`, `src/pages/auth/*`) | `Authorization: Bearer API_TOKEN` or forwarded session cookie | Catalog data during render, session lookups |
 | `src/lib/client-api.ts` → `src/lib/user-api.ts` | Browser | `credentials: 'include'` straight to `PUBLIC_API_BASE_URL` | Watchlist, watch events, progress, achievements, account actions |
 
-The browser talks to the backend directly; the Worker is not a proxy for user data. The only Worker-side client endpoint is `/api/search` (autocomplete, trims to 8 results).
+The browser talks to the backend directly; the Node server is not a proxy for user data. The only server-side client endpoint is `/api/search` (autocomplete, trims to 8 results).
 
 ## Client-side state
 

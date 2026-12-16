@@ -1,8 +1,13 @@
-import cloudflare from '@astrojs/cloudflare';
+import node from '@astrojs/node';
 import solidJs from '@astrojs/solid-js';
 import tailwindcss from '@tailwindcss/vite';
 // @ts-check
-import { defineConfig, envField, fontProviders } from 'astro/config';
+import {
+  defineConfig,
+  envField,
+  fontProviders,
+  passthroughImageService,
+} from 'astro/config';
 
 const DEV_PORT = 4321;
 const isProd = process.env.NODE_ENV === 'production';
@@ -13,10 +18,15 @@ export default defineConfig({
   server: { port: DEV_PORT },
   prefetch: false,
   output: 'server',
-  adapter: cloudflare(),
+  adapter: node({ mode: 'standalone' }),
+  image: { service: passthroughImageService() },
+  security: {
+    allowedDomains: [{ hostname: 'minimovie.info', protocol: 'https' }],
+  },
   integrations: [solidJs()],
   vite: {
     plugins: [tailwindcss()],
+    ssr: isProd ? { noExternal: true } : {},
     server: {
       hmr: {
         overlay: false,
@@ -36,14 +46,16 @@ export default defineConfig({
   ],
   env: {
     schema: {
+      // 'secret' is what makes Astro read a variable at runtime; 'public' values
+      // are baked into the bundle at build time.
       LOG_LEVEL: envField.string({
         context: 'server',
-        access: 'public',
+        access: 'secret',
         default: 'INFO',
       }),
       API_BASE_URL: envField.string({
         context: 'server',
-        access: 'public',
+        access: 'secret',
         default: 'https://api.minimovie.info',
       }),
       API_TOKEN: envField.string({

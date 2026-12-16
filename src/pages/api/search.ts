@@ -1,4 +1,5 @@
 import { search } from '@lib/api';
+import { logger } from '@lib/logger';
 import type { APIRoute } from 'astro';
 
 export const GET: APIRoute = async ({ url }) => {
@@ -14,7 +15,7 @@ export const GET: APIRoute = async ({ url }) => {
       results: data.results.slice(0, 8),
     });
   } catch (error) {
-    console.error('Search API error:', error);
+    logger.error('Search API error', error);
     return Response.json({ results: [] }, { status: 500 });
   }
 };

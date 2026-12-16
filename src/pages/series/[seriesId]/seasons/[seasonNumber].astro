@@ -24,6 +24,7 @@ import {
 import { MediaActions } from '@components/user';
 import Layout from '@layouts/Layout.astro';
 import { getSeason, getSeries } from '@lib/api';
+import { logger } from '@lib/logger';
 import { getMediaHref, getSeasonHref, parseSlugId } from '@lib/media-config';
 import { buildBreadcrumbSchema, buildSeasonSchema } from '@lib/schema';
 import type { SeasonDetails, SeriesDetails } from '@lib/types';
@@ -51,7 +52,7 @@ try {
     ]);
   }
 } catch (e) {
-  console.error('Failed to fetch season:', e);
+  logger.error('Failed to fetch season', e);
   error = 'Failed to load season details.';
 }
 

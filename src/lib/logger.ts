@@ -1,5 +1,6 @@
 import { LOG_LEVEL } from 'astro:env/server';
 
+import { requestContext } from './request-context';
 import { type Logger, LogLevel } from './types';
 
 /**
@@ -18,6 +19,27 @@ function parseLogLevel(level: string): LogLevel {
     ERROR: LogLevel.ERROR,
   };
   return levels[level] ?? LogLevel.INFO;
+}
+
+function toFields(arg: unknown): object {
+  if (arg instanceof Error) {
+    return {
+      error: arg.message,
+      stack: arg.stack,
+      cause: arg.cause ? String(arg.cause) : undefined,
+    };
+  }
+  return typeof arg === 'object' && arg !== null ? arg : { detail: arg };
+}
+
+// One JSON object per line, so log entries can be parsed and filtered.
+function formatLine(level: string, message: string, args: unknown[]): string {
+  return JSON.stringify({
+    level,
+    message,
+    cf_ray: requestContext.getStore()?.cfRay,
+    ...Object.assign({}, ...args.map(toFields)),
+  });
 }
 
 /**
@@ -40,22 +62,22 @@ export function consoleLogger(level: LogLevel = LogLevel.INFO): Logger {
   return {
     debug: (message: string, ...args: unknown[]): void => {
       if (level <= LogLevel.DEBUG) {
-        console.debug(message, ...args);
+        console.debug(formatLine('debug', message, args));
       }
     },
     info: (message: string, ...args: unknown[]): void => {
       if (level <= LogLevel.INFO) {
-        console.info(message, ...args);
+        console.info(formatLine('info', message, args));
       }
     },
     warn: (message: string, ...args: unknown[]): void => {
       if (level <= LogLevel.WARN) {
-        console.warn(message, ...args);
+        console.warn(formatLine('warn', message, args));
       }
     },
     error: (message: string, ...args: unknown[]): void => {
       if (level <= LogLevel.ERROR) {
-        console.error(message, ...args);
+        console.error(formatLine('error', message, args));
       }
     },
   };

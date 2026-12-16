@@ -1,6 +1,6 @@
 # MiniMovie UI
 
-Server-rendered frontend for _MiniMovie_ built with Astro and deployed to Cloudflare.
+Server-rendered frontend for _MiniMovie_ built with Astro and served by Node.
 
 ## Tech Stack
 
@@ -12,7 +12,7 @@ Server-rendered frontend for _MiniMovie_ built with Astro and deployed to Cloudf
 | Components | [Starwind UI](https://starwind.dev/)        |
 | Icons      | [Tabler Icons](https://tabler.io/icons)     |
 | Font       | [Inter](https://rsms.me/inter/)             |
-| Deployment | [Cloudflare](https://www.cloudflare.com/)   |
+| Runtime    | [Node.js](https://nodejs.org/) 24           |
 
 ## Installation
 

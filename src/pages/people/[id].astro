@@ -21,6 +21,7 @@ import {
 } from '@components/starwind/tabs';
 import Layout from '@layouts/Layout.astro';
 import { getPerson } from '@lib/api';
+import { logger } from '@lib/logger';
 import { getMediaHref, parseSlugId } from '@lib/media-config';
 import { buildPersonSchema } from '@lib/schema';
 import type { FilmCredit, PersonDetails } from '@lib/types';
@@ -42,7 +43,7 @@ try {
     person = await getPerson(personId);
   }
 } catch (e) {
-  console.error('Failed to fetch person:', e);
+  logger.error('Failed to fetch person', e);
   error = 'Failed to load person details.';
 }
 

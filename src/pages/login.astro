@@ -1,5 +1,5 @@
 ---
-import { API_BASE_URL } from 'astro:env/server';
+import { PUBLIC_API_BASE_URL } from 'astro:env/client';
 import { IconMovie } from '@components/icons';
 import { ThemeToggle } from '@components/theme';
 import Layout from '@layouts/Layout.astro';
@@ -19,8 +19,8 @@ if (errorParam === 'expired_code') {
   errorMessage = 'Authentication failed. Please try again.';
 }
 
-const googleAuthUrl = `${API_BASE_URL}/auth/google`;
-const appleAuthUrl = `${API_BASE_URL}/auth/apple`;
+const googleAuthUrl = `${PUBLIC_API_BASE_URL}/auth/google`;
+const appleAuthUrl = `${PUBLIC_API_BASE_URL}/auth/apple`;
 ---
 
 <Layout title="Sign In - MiniMovie" noindex>

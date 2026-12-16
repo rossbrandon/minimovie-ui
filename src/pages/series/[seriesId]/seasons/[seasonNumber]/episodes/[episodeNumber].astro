@@ -18,6 +18,7 @@ import {
 import { MediaActions } from '@components/user';
 import Layout from '@layouts/Layout.astro';
 import { getEpisode, getSeries } from '@lib/api';
+import { logger } from '@lib/logger';
 import {
   getEpisodeHref,
   getMediaHref,
@@ -50,7 +51,7 @@ try {
     ]);
   }
 } catch (e) {
-  console.error('Failed to fetch episode:', e);
+  logger.error('Failed to fetch episode', e);
   error = 'Failed to load episode details.';
 }
 

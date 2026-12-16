@@ -1,5 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { getSession } from '@lib/api';
+import { logger } from '@lib/logger';
+import { requestContext } from '@lib/request-context';
 import {
   getCookie,
   MARKER_COOKIE_NAME,
@@ -7,15 +9,12 @@ import {
 } from '@lib/session';
 
 const FOUR_HOURS = 14400;
+const PUBLIC_CACHE_CONTROL = `public, max-age=0, s-maxage=${FOUR_HOURS}`;
+const PRIVATE_CACHE_CONTROL = 'private, no-store';
 
-const NO_CACHE_PATHS = [
-  '/login',
-  '/profile',
-  '/watchlist',
-  '/api/',
-  '/auth/',
-  '/_server-islands/',
-];
+// Must match the paths in the CDN's cache rule, which does the caching.
+const PUBLIC_PAGE_PREFIXES = ['/movies/', '/series/', '/people/'];
+const SEARCH_PATH = '/search';
 
 // Paths that read `Astro.locals.user` server-side (redirect guards or
 // rendering user fields). Other routes never look at locals.user, so we can
@@ -24,11 +23,12 @@ const NO_CACHE_PATHS = [
 const SESSION_REQUIRED_PATHS = ['/login', '/profile', '/watchlist'];
 
 type MiddlewareContext = Parameters<Parameters<typeof defineMiddleware>[0]>[0];
+type MiddlewareNext = Parameters<Parameters<typeof defineMiddleware>[0]>[1];
 
+// `cf-timezone` is added by the CDN.
 function getCfTimezone(request: Request): string | null {
-  const tz = (request as Request & { cf?: { timezone?: unknown } }).cf
-    ?.timezone;
-  if (typeof tz !== 'string' || tz.length === 0) {
+  const tz = request.headers.get('cf-timezone');
+  if (!tz) {
     return null;
   }
   try {
@@ -39,21 +39,15 @@ function getCfTimezone(request: Request): string | null {
   }
 }
 
-function isPrivateRoute(pathname: string): boolean {
-  return NO_CACHE_PATHS.some((p) => pathname.startsWith(p));
+function isPublicPage(pathname: string): boolean {
+  return (
+    pathname === SEARCH_PATH ||
+    PUBLIC_PAGE_PREFIXES.some((p) => pathname.startsWith(p))
+  );
 }
 
 function needsServerSideSession(pathname: string): boolean {
   return SESSION_REQUIRED_PATHS.some((p) => pathname.startsWith(p));
-}
-
-// True when this request must bypass the edge cache: dev mode, mutating
-// methods, or a path we never want to serve from cache (auth/user routes).
-function shouldBypassCache(context: MiddlewareContext): boolean {
-  if (import.meta.env.DEV || context.request.method !== 'GET') {
-    return true;
-  }
-  return isPrivateRoute(context.url.pathname);
 }
 
 async function resolveSession(context: MiddlewareContext): Promise<void> {
@@ -73,35 +67,6 @@ async function resolveSession(context: MiddlewareContext): Promise<void> {
   }
 }
 
-// Returns the Cloudflare edge cache (`caches.default`) when available.
-// Returns null in dev or anywhere the Cache API is missing.
-function getEdgeCache(): Cache | null {
-  try {
-    if (typeof caches === 'undefined') {
-      return null;
-    }
-    return (caches as unknown as { default: Cache }).default;
-  } catch {
-    return null;
-  }
-}
-
-async function readFromCache(
-  cache: Cache,
-  url: string
-): Promise<Response | null> {
-  try {
-    const cached = await cache.match(url);
-    if (!cached) return null;
-    return new Response(cached.body, {
-      status: cached.status,
-      headers: new Headers(cached.headers),
-    });
-  } catch {
-    return null;
-  }
-}
-
 // HTML 2xx responses and the bare-id -> slug 301s are worth caching at the
 // edge. JSON, other redirects, and errors pass through unmodified.
 function isCacheableResponse(response: Response): boolean {
@@ -115,34 +80,35 @@ function isCacheableResponse(response: Response): boolean {
   return contentType.includes('text/html');
 }
 
-// Clone the response, stamp Cache-Control, and schedule a cache.put on
-// ctx.waitUntil so the user gets bytes immediately while the cache fills
-// out-of-band. Returns the clone for the current request.
-function writeToCacheAsync(
-  cache: Cache,
-  url: string,
-  response: Response,
-  context: MiddlewareContext
-): Response {
-  const cacheable = new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers: new Headers(response.headers),
-  });
-  cacheable.headers.set('Cache-Control', `public, max-age=${FOUR_HOURS}`);
+// Astro appends cookies set through `Astro.cookies` after middleware returns, so
+// pending ones have to be checked as well as the response header.
+function setsCookie(context: MiddlewareContext, response: Response): boolean {
+  return (
+    response.headers.has('set-cookie') ||
+    [...context.cookies.headers()].length > 0
+  );
+}
 
-  try {
-    const cfContext = (
-      context.locals as {
-        cfContext?: { waitUntil?: (p: Promise<unknown>) => void };
-      }
-    ).cfContext;
-    cfContext?.waitUntil?.(cache.put(url, cacheable.clone()));
-  } catch {
-    // Cache write failed; user still gets the response.
+function getCacheControl(
+  context: MiddlewareContext,
+  response: Response
+): string {
+  const { method } = context.request;
+  if (
+    import.meta.env.DEV ||
+    (method !== 'GET' && method !== 'HEAD') ||
+    !isPublicPage(context.url.pathname) ||
+    !isCacheableResponse(response)
+  ) {
+    return PRIVATE_CACHE_CONTROL;
   }
-
-  return cacheable;
+  if (setsCookie(context, response)) {
+    logger.error('Public page tried to set a cookie; not caching it', {
+      path: context.url.pathname,
+    });
+    return PRIVATE_CACHE_CONTROL;
+  }
+  return PUBLIC_CACHE_CONTROL;
 }
 
 // --- Security headers ---
@@ -199,25 +165,31 @@ function applySecurityHeaders(response: Response, hostname: string): Response {
   return response;
 }
 
+// --- Request logging ---
+
+function getRequestFields(
+  context: MiddlewareContext,
+  startTime: number
+): Record<string, unknown> {
+  const { headers, method } = context.request;
+  return {
+    method,
+    path: context.url.pathname,
+    duration_ms: Math.round(performance.now() - startTime),
+    ip: headers.get('cf-connecting-ip'),
+    country: headers.get('cf-ipcountry'),
+    user_agent: headers.get('user-agent'),
+    referer: headers.get('referer'),
+    user_id: context.locals.user?.id,
+  };
+}
+
 // --- Orchestration ---
-//
-// The flow reads top-to-bottom:
-//   1. Normalize locals so downstream code can rely on them.
-//   2. Resolve the session only on routes that consume locals.user.
-//   3. If we shouldn't cache this request, pass through; private routes
-//      get no-store so intermediaries don't hold them.
-//   4. Otherwise check the edge cache; on hit, return the cached response.
-//   5. On miss, render the shell and (if HTML/2xx) schedule a cache write.
-//
-// Every return is wrapped with `respond()` so security headers are stamped
-// uniformly — including cache hits. The cache stores the bare response
-// (headers added after `writeToCacheAsync` returns), so policy changes take
-// effect on the next deploy without invalidating the edge cache.
 
-export const onRequest = defineMiddleware(async (context, next) => {
-  const respond = (response: Response): Response =>
-    applySecurityHeaders(response, context.url.hostname);
-
+async function handleRequest(
+  context: MiddlewareContext,
+  next: MiddlewareNext
+): Promise<Response> {
   context.locals.user = null;
   context.locals.unseenAchievementCount = 0;
   context.locals.timezone = getCfTimezone(context.request);
@@ -226,25 +198,32 @@ export const onRequest = defineMiddleware(async (context, next) => {
     await resolveSession(context);
   }
 
-  if (shouldBypassCache(context)) {
-    const response = await next();
-    if (isPrivateRoute(context.url.pathname)) {
-      response.headers.set('Cache-Control', 'private, no-store');
-    }
-    return respond(response);
-  }
-
-  const cache = getEdgeCache();
-  if (cache) {
-    const cached = await readFromCache(cache, context.url.href);
-    if (cached) return respond(cached);
-  }
-
   const response = await next();
-  if (cache && isCacheableResponse(response)) {
-    return respond(
-      writeToCacheAsync(cache, context.url.href, response, context)
-    );
-  }
-  return respond(response);
+  response.headers.set('Cache-Control', getCacheControl(context, response));
+  return applySecurityHeaders(response, context.url.hostname);
+}
+
+const onRequest = defineMiddleware((context, next) => {
+  const cfRay = context.request.headers.get('cf-ray') ?? undefined;
+
+  return requestContext.run({ cfRay }, async () => {
+    const startTime = performance.now();
+    try {
+      const response = await handleRequest(context, next);
+      logger.info('request', {
+        ...getRequestFields(context, startTime),
+        status: response.status,
+      });
+      return response;
+    } catch (error) {
+      logger.error(
+        'request failed',
+        { ...getRequestFields(context, startTime), status: 500 },
+        error
+      );
+      throw error;
+    }
+  });
 });
+
+export { onRequest };

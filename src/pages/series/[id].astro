@@ -29,6 +29,7 @@ import {
 import { MediaActions } from '@components/user';
 import Layout from '@layouts/Layout.astro';
 import { getSeries } from '@lib/api';
+import { logger } from '@lib/logger';
 import { getMediaHref, parseSlugId } from '@lib/media-config';
 import { buildSeriesSchema } from '@lib/schema';
 import type { SeriesDetails } from '@lib/types';
@@ -55,7 +56,7 @@ try {
     series = await getSeries(seriesId);
   }
 } catch (e) {
-  console.error('Failed to fetch series:', e);
+  logger.error('Failed to fetch series', e);
   error = 'Failed to load series details.';
 }
 

@@ -6,32 +6,32 @@
     "dev": "astro dev",
     "host": "astro dev --host",
     "build": "astro build",
-    "preview": "rm -rf .wrangler/state && rm -rf dist/ && astro build --site http://localhost:4321 && astro preview",
+    "preview": "astro build --site http://localhost:4321 && node --env-file=.env dist/server/entry.mjs",
     "astro": "astro",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=24.14.0"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^13.1.7",
+    "@astrojs/node": "^10.1.4",
     "@astrojs/solid-js": "^6.0.1",
     "@kobalte/core": "^0.13.11",
     "@tabler/icons": "^3.41.1",
     "@tabler/icons-solidjs": "^3.41.1",
     "@tailwindcss/forms": "^0.5.11",
     "@tailwindcss/vite": "^4.2.2",
-    "astro": "^6.1.3",
+    "astro": "^6.4.8",
     "focus-trap": "^8.0.1",
     "solid-js": "^1.9.12",
     "tailwind-merge": "^3.5.0",
     "tailwind-variants": "^3.2.2",
     "tailwindcss": "^4.2.2",
-    "tw-animate-css": "^1.4.0",
-    "wrangler": "^4.80.0"
+    "tw-animate-css": "^1.4.0"
   },
   "devDependencies": {
     "@typescript-eslint/parser": "^8.58.0",

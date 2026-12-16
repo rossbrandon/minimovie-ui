@@ -12,6 +12,7 @@ import {
 } from '@components/starwind/tabs';
 import Layout from '@layouts/Layout.astro';
 import { getPersonSeriesCredits } from '@lib/api';
+import { logger } from '@lib/logger';
 import {
   getMediaHref,
   getSeriesPersonHref,
@@ -32,7 +33,7 @@ try {
     data = await getPersonSeriesCredits(seriesId, personId);
   }
 } catch (e) {
-  console.error('Failed to fetch person series credits:', e);
+  logger.error('Failed to fetch person series credits', e);
   error = 'Failed to load credits.';
 }
 

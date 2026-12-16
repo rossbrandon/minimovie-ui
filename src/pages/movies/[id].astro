@@ -28,6 +28,7 @@ import {
 import { MediaActions } from '@components/user';
 import Layout from '@layouts/Layout.astro';
 import { getMovie } from '@lib/api';
+import { logger } from '@lib/logger';
 import { getMediaHref, parseSlugId } from '@lib/media-config';
 import { buildMovieSchema } from '@lib/schema';
 import type { MovieDetails } from '@lib/types';
@@ -55,7 +56,7 @@ try {
     movie = await getMovie(movieId);
   }
 } catch (e) {
-  console.error('Failed to fetch movie:', e);
+  logger.error('Failed to fetch movie', e);
   error = 'Failed to load movie details.';
 }
 

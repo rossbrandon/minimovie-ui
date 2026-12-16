@@ -1,6 +1,7 @@
 import { API_BASE_URL, API_TOKEN } from 'astro:env/server';
 
 import { logger } from './logger';
+import { requestContext } from './request-context';
 import type {
   EpisodeDetails,
   MovieDetails,
@@ -30,15 +31,22 @@ function logResponse(
   });
 }
 
+// Sends the CF-Ray on as a request id so UI and API logs can be joined.
+function getRequestIdHeader(): Record<string, string> {
+  const cfRay = requestContext.getStore()?.cfRay;
+  return cfRay ? { 'X-Request-Id': cfRay } : {};
+}
+
 async function fetchPublicAPI<T>(endpoint: string): Promise<T> {
   const url = `${API_BASE_URL}${endpoint}`;
   const startTime = performance.now();
 
-  logger.info('API request', { url });
+  logger.debug('API request', { url });
 
   const response = await fetch(url, {
     headers: {
       Authorization: `Bearer ${API_TOKEN}`,
+      ...getRequestIdHeader(),
     },
   });
 
@@ -71,8 +79,11 @@ export async function fetchUserAPI<T>(
   const headers = new Headers(init?.headers);
   headers.delete('Authorization');
   headers.set('Cookie', sessionCookie);
+  for (const [name, value] of Object.entries(getRequestIdHeader())) {
+    headers.set(name, value);
+  }
 
-  logger.info('User API request', { url, method: init?.method ?? 'GET' });
+  logger.debug('User API request', { url, method: init?.method ?? 'GET' });
 
   const response = await fetch(url, {
     ...init,
@@ -181,6 +192,7 @@ export async function exchangeAuthCode(
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${API_TOKEN}`,
+      ...getRequestIdHeader(),
     },
     body: JSON.stringify({ code }),
   });

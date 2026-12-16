@@ -20,6 +20,7 @@ import {
 import { ThemeToggle } from '@components/theme';
 import Layout from '@layouts/Layout.astro';
 import { search, type SearchType } from '@lib/api';
+import { logger } from '@lib/logger';
 import type { SearchResponse } from '@lib/types';
 
 const query = Astro.url.searchParams.get('q') || '';
@@ -39,8 +40,9 @@ if (query) {
   try {
     results = await search(query, page, type);
   } catch (e) {
-    console.error('Search failed:', e);
+    logger.error('Search failed', e);
     error = 'Failed to fetch search results. Please try again.';
+    Astro.response.status = 502;
   }
 }
 
